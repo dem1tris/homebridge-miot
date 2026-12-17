@@ -11,3 +11,5 @@ Set `fanLevelControl` to `true` to show separate fan controls. The default is `f
 You can set the target humidity in Apple Home from 30% to 80% in steps of 10%. The plugin rounds other values to the nearest supported setting.
 
 With `fanLevelControl` enabled, the Fan Level slider controls all four modes. Set it to 25% for Auto or to 50%, 75% or 100% for levels 1, 2 or 3. Setting it to 0% turns off the humidifier.
+
+If Apple Home sends a speed and an Off command together, the plugin writes the speed before switching off. If the humidifier is already off, the plugin sends only the speed change.

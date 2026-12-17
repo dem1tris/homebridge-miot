@@ -146,7 +146,7 @@ test('the built-in and separate fan controls apply levels in request order', asy
   assert.equal(device.isOn(), true);
 });
 
-test('a bundled HomeKit Off takes priority over the saved speed and humidifier mode in either order', async () => {
+test('HomeKit saves a bundled speed before Off in either order, without powering on', async () => {
   const { device, makeAccessory, writes } = await setup();
   const { accessory, main, fan, speed } = makeAccessory();
   const bridge = new hap.Bridge('Test bridge', hap.uuid.generate('cb1 bridge'));
@@ -172,13 +172,32 @@ test('a bundled HomeKit Off takes priority over the saved speed and humidifier m
       const result = await send({}, { characteristics });
       assert.ok(result.characteristics.every(entry => entry.status === hap.HAPStatus.SUCCESS));
       await nextTurn();
-      assert.deepEqual(writes, [[1, false]]);
+      assert.deepEqual(writes, [[2, 3], [1, false]]);
       assert.equal(speed.value, 0);
-      assert.equal(device.getFanLevel(), 1);
-      await speed.handleSetRequest(75);
-      assert.deepEqual(writes.slice(1), [[1, true], [2, 2]]);
+      assert.equal(device.getFanLevel(), 3);
+      await service.getCharacteristic(Active).handleSetRequest(Active.ACTIVE);
+      assert.deepEqual(writes.slice(2), [[1, true]]);
+      assert.equal(await speed.handleGetRequest(), 100);
     }
   }
+});
+
+test('saving Auto while off never turns on the CB1, and a failed speed write cannot prevent Off', async () => {
+  const { device, makeAccessory, writes, codes } = await setup();
+  const { main, speed } = makeAccessory();
+  const power = main.getCharacteristic(Active);
+  await Promise.all([speed.handleSetRequest(25), power.handleSetRequest(Active.INACTIVE)]);
+  assert.deepEqual(writes, [[2, 0]]);
+  assert.equal(device.isOn(), false);
+  await power.handleSetRequest(Active.ACTIVE);
+  assert.equal(await speed.handleGetRequest(), 25);
+
+  codes.push(-1);
+  const batch = [power.handleSetRequest(Active.INACTIVE), speed.handleSetRequest(75)];
+  await assert.rejects(Promise.all(batch), unavailable);
+  assert.deepEqual(writes.slice(-2), [[2, 2], [1, false]]);
+  assert.equal(device.isOn(), false);
+  assert.equal(device.getFanLevel(), 0);
 });
 
 test('replacing the four switches preserves the humidifier IDs and keeps the slider stable across restarts', async () => {
