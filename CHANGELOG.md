@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated `@homebridge/plugin-ui-utils` (used by the plugin settings page in the Homebridge UI) from 0.0.19 to 2.3.1.
 
 ### Fixed
+- Humidifiers now report failed power and humidity changes, show an unavailable target when offline and stay off when Home sends a saved mode with an Off command.
 - Fixed a device without `ip` or `token` in the config stopping the setup of all devices listed after it. Such a device is now skipped with a clear error, and the other devices are set up as usual.
 - Fixed the device class generator on the plugin settings page sometimes creating a broken device class, with entries outside of their method, so the class could not be loaded.
 
