@@ -619,7 +619,7 @@
             },
             "fanLevelControl": {
               "title": "Fan level service",
-              "description": "Show fan level switches which allow to change the fan level.",
+              "description": "Show separate fan speed controls.",
               "type": "boolean",
               "required": false
             },
