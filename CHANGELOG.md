@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- Added target humidity control for the Smartmi Air Humidifier 2 (`zhimi.humidifier.cb1`). With `fanLevelControl` enabled, one slider controls Auto and fan levels 1 to 3. Thanks @dem1tris for the contribution.
+
 ### Fixed
 - Xiaomi Robot Vacuum X20 Max (`xiaomi.vacuum.d109gl`): no longer shows "Unable to start cleaning" in Apple Home while it charges or cleans normally, and shows whether it is charging (thanks @devy1540).
 - Older Roborock robots that only answer the legacy miIO status: they now show as not responding while they are offline, and update again by themselves when they are back.
