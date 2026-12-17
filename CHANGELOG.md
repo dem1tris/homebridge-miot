@@ -6,14 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
-- Added target humidity control for the Smartmi Air Humidifier 2 (`zhimi.humidifier.cb1`). With `fanLevelControl` enabled, one slider controls Auto and fan levels 1 to 3. Thanks @dem1tris for the contribution.
+- Added target humidity and an optional fan speed slider for the Smartmi Air Humidifier 2 (`zhimi.humidifier.cb1`). Thanks @dem1tris for the contribution.
 
 ### Changed
 - Requires Homebridge 1.8.5 or later, or Homebridge 2. Earlier Homebridge versions do not run on Node.js 22, which this plugin now needs.
 - Updated `@homebridge/plugin-ui-utils` (used by the plugin settings page in the Homebridge UI) from 0.0.19 to 2.3.1.
 
 ### Fixed
-- Humidifiers now report failed power and humidity changes, show an unavailable target when offline and stay off when Home sends a saved mode with an Off command.
+- Fixed humidifiers turning back on when Home sends a saved mode with Off and reporting failed power or humidity changes as successful.
 - Fixed a device without `ip` or `token` in the config stopping the setup of all devices listed after it. Such a device is now skipped with a clear error, and the other devices are set up as usual.
 - Fixed the device class generator on the plugin settings page sometimes creating a broken device class, with entries outside of their method, so the class could not be loaded.
 
