@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added target humidity control for the Smartmi Air Humidifier 2 (`zhimi.humidifier.cb1`). With `fanLevelControl` enabled, one slider controls Auto and fan levels 1 to 3. Thanks @dem1tris for the contribution.
 
 ### Fixed
+- Humidifiers now report failed power and humidity changes, show an unavailable target when offline and stay off when Home sends a saved mode with an Off command.
 - Xiaomi Robot Vacuum X20 Max (`xiaomi.vacuum.d109gl`): no longer shows "Unable to start cleaning" in Apple Home while it charges or cleans normally, and shows whether it is charging (thanks @devy1540).
 - Older Roborock robots that only answer the legacy miIO status: they now show as not responding while they are offline, and update again by themselves when they are back.
 - Properties shown as a lightbulb or fan with a percentage (e.g. the screen brightness of the `zhimi.airpurifier.mb4`): turning them on now restores the value they had before they were last turned off, instead of the value from the first time they were turned off. They can also be turned on again after an "off" command (e.g. from a scene) reached them while they were already off (thanks @Lyrnc).
