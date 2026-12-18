@@ -12,7 +12,9 @@ const unavailable = code => code === hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE
 const logger = { info() {}, warn() {}, debug() {}, deepDebug() {}, error(error) { throw error; } };
 const presets = [30, 40, 50, 60, 70, 80];
 
-async function setup({ model = 'zhimi.humidifier.cb1', synced = true, config = { fanLevelControl: true } } = {}) {
+const sliderConfig = { fanLevelControl: true, fanLevelSlider: true };
+
+async function setup({ model = 'zhimi.humidifier.cb1', synced = true, config = sliderConfig } = {}) {
   const Device = require('../lib/modules/humidifier/devices/' + model + '.js');
   const miot = new MiotDevice('192.0.2.1', 'test-token', 'id', model, 'Test', logger);
   const device = new Device(miot, 'Test', logger);
@@ -92,9 +94,19 @@ test('CB1 does not mistake initial or invalid readings for Off or Auto', async (
   }
 });
 
-test('CB1 replaces the optional switches with one slider and keeps the humidity sensor', async () => {
-  for (const config of [{}, { fanLevelControl: true, onlyMainService: true }]) {
-    assert.equal((await setup({ config })).fan, undefined);
+test('CB1 preserves existing fan level switches and their service IDs by default', async () => {
+  const { accessory, fan } = await setup({ config: { fanLevelControl: true } });
+  assert.equal(fan, undefined);
+  const switches = accessory.services.filter(s => s.subtype?.startsWith('humidifierFanLevelService'));
+  assert.deepEqual(switches.map(s => s.subtype), ['', '1', '2', '3'].map(id => 'humidifierFanLevelService' + id));
+  assert.ok(switches.every(s => s.UUID === hap.Service.Switch.UUID));
+});
+
+test('CB1 can replace the optional switches with one slider and keeps the humidity sensor', async () => {
+  for (const config of [{}, { fanLevelSlider: true }, { ...sliderConfig, onlyMainService: true }]) {
+    const { accessory, fan } = await setup({ config });
+    assert.equal(fan, undefined);
+    assert.ok(!accessory.services.some(s => s.subtype?.startsWith('humidifierFanLevelService')));
   }
   const { device, writes, codes, accessory, fan, speed, wrapper } = await setup();
   assert.equal(accessory.services.filter(s => s.UUID === hap.Service.Fanv2.UUID).length, 1);
