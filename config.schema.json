@@ -623,6 +623,13 @@
               "type": "boolean",
               "required": false
             },
+            "fanLevelSlider": {
+              "title": "Fan speed slider (Smartmi CB1)",
+              "description": "Show one speed slider instead of four fan level switches.",
+              "type": "boolean",
+              "default": false,
+              "required": false
+            },
             "ioniserControl": {
               "title": "Ioniser control service",
               "description": "Show a switch which allows to quickly enable/disable the ioniser on your fan.",
@@ -1015,7 +1022,13 @@
               "expanded": false,
               "items": [
                 "devices[].screenControl",
-                "devices[].fanLevelControl"
+                "devices[].fanLevelControl",
+                {
+                  "key": "devices[].fanLevelSlider",
+                  "condition": {
+                    "functionBody": "var device = model.devices[arrayIndices]; return device.fanLevelControl === true && (!device.model || device.model === 'zhimi.humidifier.cb1');"
+                  }
+                }
               ],
               "condition": {
                 "functionBody": "var device = model.devices[arrayIndices]; return device.matterEnabled !== true && (!device.model || device.model.match(/^(zhimi|deerma|leshow)\\.humidifier\\.([^.]+)$/));"
