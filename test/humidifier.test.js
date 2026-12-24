@@ -2,7 +2,9 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { setImmediate: nextTurn } = require('node:timers/promises');
 const { promisify } = require('node:util');
+const MiCloud = require('../lib/protocol/micloud/MiCloud.js');
 const MiotDevice = require('../lib/protocol/MiotDevice.js');
+const Errors = require('../lib/utils/Errors.js');
 
 const hap = require('hap-nodejs');
 const { IdentifierCache } = require('hap-nodejs/dist/lib/model/IdentifierCache');
@@ -26,7 +28,7 @@ async function setup({ model = 'zhimi.humidifier.cb1', synced = true, config = s
   }
 
   const writes = [], codes = [];
-  miot.setMiotProperties = async ([{ piid, value }]) => {
+  miot.connection.setMiotProperties = async ([{ piid, value }]) => {
     writes.push([piid, value]);
     await nextTurn();
     return [{ code: codes.shift() ?? 0 }];
@@ -92,6 +94,43 @@ test('CB1 does not mistake initial or invalid readings for Off or Auto', async (
     await assert.rejects(builtIn.handleGetRequest(), unavailable);
     await assert.rejects(speed.handleGetRequest(), unavailable);
   }
+});
+
+test('CB1 ignores cached On while unplugged and recovers on the next successful poll', async () => {
+  const { miot, main, power, speed, writes } = await setup({ synced: false });
+  const cloud = new MiCloud(logger);
+  miot.miotSend = (method, params) => cloud.miioCall('id', method, params);
+  const cached = { '2.1': true, '2.2': 1, '2.3': 127, '3.1': 46, '3.2': 21, '4.1': true, '5.1': false };
+  let queries = 0;
+  let available = true;
+  miot.connection.getMiotProperties = async params => {
+    queries++;
+    if (!available) return [{ code: -704042011 }];
+    return params.map(({ siid, piid }) => ({ code: 0, value: cached[siid + '.' + piid] }));
+  };
+  const readings = [power, speed, main.getCharacteristic(C.CurrentRelativeHumidity), main.getCharacteristic(RelativeHumidityHumidifierThreshold)];
+  for (const count of [0, 1]) {
+    cloud.request = async () => ({ code: -2, message: 'device offline' });
+    await assert.rejects(miot.pollProperties(), Errors.DeviceNotOnline);
+    assert.equal(queries, count);
+    assert.ok(readings.every(ch => ch.statusCode === hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE));
+    for (const ch of readings) await assert.rejects(ch.handleGetRequest(), unavailable);
+    await assert.rejects(power.handleSetRequest(0), unavailable);
+    assert.deepEqual(writes, []);
+
+    cloud.request = async () => ({ code: 0, result: [50] });
+    if (count === 1) {
+      available = false;
+      await assert.rejects(miot.pollProperties(), Errors.DeviceNotOnline);
+      await assert.rejects(power.handleGetRequest(), unavailable);
+      available = true;
+    }
+    await miot.pollProperties();
+    assert.deepEqual(await Promise.all(readings.map(ch => ch.handleGetRequest())), [1, 50, 46, 50]);
+  }
+  cloud.request = async () => ({ code: -2, message: 'request timeout' });
+  await miot.pollProperties();
+  assert.equal(await power.handleGetRequest(), 1);
 });
 
 test('CB1 preserves existing fan level switches and their service IDs by default', async () => {
@@ -212,13 +251,13 @@ test('CB1 coalesces humidity polls and checks miIO responses', async () => {
     requests.push([method, params]);
     return [reading];
   };
-  await Promise.all([device.initialPropertyFetchDone(), device.readTargetHumiditySafe(), device.allPropertiesUpdated()]);
+  await Promise.all([device.refreshTargetHumidity(), device.readTargetHumiditySafe(), device.refreshTargetHumidity()]);
   assert.deepEqual(requests, [['get_prop', ['limit_hum']]]);
   assert.equal(device.getTargetHumiditySafe(), 70);
   for (const invalid of [20, 45, 90, null]) await assert.rejects(device.setTargetHumidity(invalid), RangeError);
   assert.equal(requests.length, 1);
   reading = null;
-  await device.allPropertiesUpdated();
+  await device.refreshTargetHumidity();
   assert.equal(device.getTargetHumiditySafe(), undefined);
   reading = 50;
   assert.equal(await device.readTargetHumiditySafe(), 50);
@@ -263,9 +302,9 @@ test('CB1 exposes only humidification and corrects HomeKit to the last confirmed
   miot.miotSend = async () => ['error'];
   await assert.rejects(limit.handleSetRequest(20), unavailable);
   assert.equal(device.getTargetHumiditySafe(), 70);
-  await device.allPropertiesUpdated();
+  await device.refreshTargetHumidity();
   await assert.rejects(limit.handleGetRequest(), unavailable);
   miot.miotSend = async () => [50];
-  await device.allPropertiesUpdated();
+  await device.refreshTargetHumidity();
   assert.equal(limit.value, 50);
 });
