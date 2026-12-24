@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
-- Added target humidity and an optional fan speed slider for the Smartmi Air Humidifier 2 (`zhimi.humidifier.cb1`). Thanks @dem1tris for the contribution.
+- Added local miIO control, target humidity and an optional fan speed slider for the Smartmi Air Humidifier 2 (`zhimi.humidifier.cb1`). To keep using MiCloud, set `micloud.forceMiCloud` for this device. Thanks @dem1tris for the contribution.
 
 ### Fixed
 - Fixed the Smartmi CB1 showing as active when MiCloud returned cached readings for an unplugged device.

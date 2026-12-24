@@ -66,7 +66,7 @@ Devices marked as 🔴[BLE Mesh] and 🟡[Zigbee] require a connection over a Ga
 
 -   zhimi.humidifier.ca4 (Smartmi Evaporative Humidifier 2)
 -   deerma.humidifier.jsq4 (Mijia Pure Smart Humidifier)
--   zhimi.humidifier.cb1 (Smartmi Air Humidifier 2) 🔵[MiCloud]
+-   zhimi.humidifier.cb1 (Smartmi Air Humidifier 2)
 -   leshow.humidifier.jsq1 (Xiaomi Mijia Pure Pro)
 -   deerma.humidifier.jsq (Xiaomi Mi Smart Antibacterial Humidifier) 🔵[MiCloud]
 -   deerma.humidifier.mjjsq (Xiaomi Mijia Smart Sterilization Humidifier) 🔵[MiCloud]
