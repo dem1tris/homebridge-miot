@@ -243,24 +243,28 @@ test('Off flushes a pending drag without waiting for the timer or turning back o
   assert.equal(device.isOn(), false);
 });
 
-test('CB1 coalesces humidity polls and checks miIO responses', async () => {
-  const { miot, device } = await setup();
+test('CB1 reads the cached limit in HomeKit and coalesces humidity polls', async () => {
+  const { miot, device, main } = await setup();
+  const limit = main.getCharacteristic(RelativeHumidityHumidifierThreshold);
   const requests = [];
   let reading = '70';
   miot.miotSend = async (method, params) => {
     requests.push([method, params]);
     return [reading];
   };
-  await Promise.all([device.refreshTargetHumidity(), device.readTargetHumiditySafe(), device.refreshTargetHumidity()]);
+  await assert.rejects(limit.handleGetRequest(), unavailable);
+  assert.deepEqual(requests, []);
+  await Promise.all([device.refreshTargetHumidity(), device.refreshTargetHumidity()]);
+  assert.equal(await limit.handleGetRequest(), 70);
   assert.deepEqual(requests, [['get_prop', ['limit_hum']]]);
-  assert.equal(device.getTargetHumiditySafe(), 70);
   for (const invalid of [20, 45, 90, null]) await assert.rejects(device.setTargetHumidity(invalid), RangeError);
   assert.equal(requests.length, 1);
   reading = null;
   await device.refreshTargetHumidity();
   assert.equal(device.getTargetHumiditySafe(), undefined);
   reading = 50;
-  assert.equal(await device.readTargetHumiditySafe(), 50);
+  await device.refreshTargetHumidity();
+  assert.equal(await limit.handleGetRequest(), 50);
   device.deviceDisconnected();
   assert.equal(device.getTargetHumiditySafe(), undefined);
 });
@@ -273,6 +277,7 @@ test('CB1 exposes only humidification and corrects HomeKit to the last confirmed
   const limit = main.getCharacteristic(RelativeHumidityHumidifierThreshold);
   assert.deepEqual([limit.props.minValue, limit.props.maxValue, limit.props.minStep], [0, 100, 10]);
   miot.miotSend = async () => [70];
+  await device.refreshTargetHumidity();
   assert.equal(await limit.handleGetRequest(), 70);
   const writes = [];
   miot.miotSend = async (method, params) => {
