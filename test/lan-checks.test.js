@@ -1,6 +1,12 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const EventEmitter = require('events');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const MiioProtocol = require('../lib/protocol/miio/MiioProtocol');
+const MiotSpecFetcher = require('../lib/spec/MiotSpecFetcher');
+const { runDeviceReport } = require('../lib/tools/DeviceCheck');
 const LanChecks = require('../lib/tools/LanChecks');
 
 const IP = '192.0.2.20';
@@ -171,6 +177,98 @@ test('the device test reports a working local device with LAN push support', asy
   assert.deepEqual(levels(result, 'connection'), ['success']);
   assert.deepEqual(levels(result, 'miot'), ['success']);
   assert.deepEqual(levels(result, 'subscribe'), ['success']);
+});
+
+test('the device test reads CB1 power over miIO without suggesting MiCloud', async () => {
+  const protocol = deviceStub({ model: 'zhimi.humidifier.cb1', answers: {
+    get_prop: params => {
+      assert.deepEqual(params, ['power']);
+      return ['off'];
+    },
+    ...subOk
+  } });
+  const result = await LanChecks.runDeviceTest(protocol, IP, 'tok');
+  assert.deepEqual(levels(result, 'miot'), ['success']);
+  assert.match(result.steps.find(s => s.check === 'miot').text, /get_prop\b/);
+  assert.ok(!result.steps.some(s => s.text.includes('MiCloud')));
+  assert.ok(!protocol.calls.includes('get_properties'));
+});
+
+test('the device test tries legacy robot status only when get_properties is unknown', async () => {
+  const model = 'roborock.vacuum.s5';
+  for (const get_properties of [rejectWith('Method not found', -32601), rejectWith('unknown_method'), () => 'unknown_method']) {
+    const protocol = deviceStub({ model, answers: {
+      get_properties, get_status: () => [{ state: 8, battery: 95 }], ...subOk
+    } });
+    const { steps } = await LanChecks.runDeviceTest(protocol, IP, 'tok');
+    assert.ok(steps.some(s => s.level === 'success' && s.text.includes('get_status')));
+    assert.ok(!steps.some(s => s.level === 'error' || /MiCloud only|forceMiCloud/.test(s.text)));
+    assert.ok(steps.some(s => s.text.includes('MiCloud by default')));
+  }
+  for (const answers of [okProps, { get_properties: rejectWith('timed out', 'timeout') }]) {
+    const protocol = deviceStub({ model, answers: { ...answers, ...subOk } });
+    await LanChecks.runDeviceTest(protocol, IP, 'tok');
+    assert.ok(!protocol.calls.includes('get_status'));
+  }
+});
+
+test('a robot identified by its spec inherits the module status check', async () => {
+  const protocol = deviceStub({ model: 'vendor.vacuum.unlisted', answers: { get_status: () => [{ state: 8 }], ...subOk } });
+  const result = await LanChecks.runDeviceTest(protocol, IP, 'tok', { fetchSpec: async () => ({ description: 'Robot Cleaner' }) });
+  assert.deepEqual(levels(result, 'miot'), ['success']);
+  assert.ok(protocol.calls.includes('get_status'));
+});
+
+test('unknown_method does not disqualify an existing cloud device', async () => {
+  for (const model of ['lumi.acpartner.v3', 'ijai.vacuum.v18']) {
+    const protocol = deviceStub({ model, answers: { get_properties: () => 'unknown_method', ...subOk } });
+    const result = await runDeviceReport({ protocol, ip: IP, token: 'tok' });
+    assert.equal(result.ok, true, model);
+    assert.ok(!result.steps.some(s => s.text.includes('does not support')));
+  }
+});
+
+// Older CB1 firmware only answers single-property requests.
+const cb1 = { power: 'off', mode: 'silent', depth: 15, humidity: 66, temperature: 21.3, buzzer: 'off', child_lock: 'off', limit_hum: 50 };
+for (const [model, answers, name, value] of [
+  ['zhimi.humidifier.cb1', { get_prop: fields => fields.length === 1 ? [cb1[fields[0]]] : [] }, 'environment:relative-humidity', 66],
+  ['roborock.vacuum.s5', { get_status: () => [{ state: 8, battery: 95 }] }, 'battery:battery-level', 95]
+]) {
+  test(`the full report reads ${model} through the plugin's local reader`, async t => {
+    const storagePath = await fs.mkdtemp(path.join(os.tmpdir(), 'miot-report-'));
+    t.after(() => fs.rm(storagePath, { recursive: true, force: true }));
+    const protocol = deviceStub({ model, answers: { ...answers, ...subOk, 'miIO.info': () => ({ model }) } });
+    t.mock.method(MiotSpecFetcher, 'getLatestVersionForModel', async () => undefined);
+    t.mock.method(MiioProtocol.prototype, 'handshake', async function (ip) { this.getDevice(ip).did = 777; });
+    t.mock.method(MiioProtocol.prototype, 'send', protocol.send);
+    const result = await runDeviceReport({ protocol, ip: IP, token: 'tok', storagePath, timeoutMs: 2000 });
+    assert.equal(result.ok, true);
+    assert.equal(result.info?.transport, 'local');
+    assert.ok(result.properties.some(p => p.name === name && p.read && p.value === value));
+    if (answers.get_prop) assert.ok(result.steps.some(s => /propertyChunkSize.*1/.test(s.text)));
+  });
+}
+
+test('the full report uses the requested model even when miIO.info omits it', async () => {
+  const protocol = deviceStub({ model: null, answers: { get_prop: () => [], ...subOk } });
+  const result = await runDeviceReport({ protocol, ip: IP, token: 'tok', model: 'zhimi.humidifier.cb1' });
+  assert.ok(protocol.calls.includes('get_prop'));
+  assert.ok(!protocol.calls.includes('get_properties'));
+  assert.equal(result.ok, false);
+});
+
+test('a failed or malformed miIO status is a failed check, not proof of cloud control', async () => {
+  for (const [model, answers] of [
+    ['zhimi.humidifier.cb1', { get_prop: rejectWith('Call to device timed out', 'timeout') }],
+    ['zhimi.humidifier.cb1', { get_prop: () => ['error'] }],
+    ['roborock.vacuum.s5', { get_status: () => [{}] }]
+  ]) {
+    const protocol = deviceStub({ model, answers: { ...answers, ...subOk } });
+    const result = await runDeviceReport({ protocol, ip: IP, token: 'tok' });
+    assert.equal(result.ok, false);
+    assert.ok(result.steps.some(s => s.check === 'miot' && s.level === 'error'));
+    assert.ok(!result.steps.some(s => /forceMiCloud|MiCloud only|Add your MiCloud|reaches it through the MiCloud/.test(s.text)));
+  }
 });
 
 test('the device test stops after a failed connection', async () => {

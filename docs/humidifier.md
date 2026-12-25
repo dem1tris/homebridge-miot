@@ -1,6 +1,6 @@
 ## Humidifier
 
-The Smartmi CB1 (`zhimi.humidifier.cb1`) uses local miIO (`get_prop`) by default. The LAN test checks MIoT (`get_properties`) and may suggest MiCloud even when local control works.
+The Smartmi CB1 (`zhimi.humidifier.cb1`) uses local miIO (`get_prop`) by default.
 If your firmware only answers single-property requests, set `propertyChunkSize` to `1`. To keep using MiCloud, set `micloud.forceMiCloud` to `true` for that device.
 
 ### Humidifier specific configuration fields

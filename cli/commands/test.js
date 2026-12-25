@@ -5,7 +5,7 @@ const MiotSpecFetcher = require('../../lib/spec/MiotSpecFetcher');
 const LanChecks = require('../../lib/tools/LanChecks');
 
 exports.command = 'test <ip>';
-exports.description = 'Test the connection to a device, and whether it works with local MIoT and LAN push updates';
+exports.description = 'Test the connection, local status and LAN push updates';
 exports.builder = {
   token: {
     required: false,

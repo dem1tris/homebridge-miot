@@ -384,8 +384,8 @@ Just type `miot` in the console to get a list of available options. Currently av
 - `miot get-prop` -> Get the specified property value from the device. Accepts property id in the format siid.piid
 - `miot set-prop` -> Set the value for the specified property. Accepts property id in the format siid.piid
 - `miot action` -> Execute an action on the device. Accepts action id in the format siid.aiid
-- `miot test` -> Test the connection to a device, and check whether it can be controlled over LAN (local MIoT) and supports LAN push updates
-- `miot device` -> Check a device completely: the connection, local MIoT, how the plugin sets it up in Homebridge (the device class and the values it reads) and LAN push updates. With `--cloud` the device is set up through the MiCloud instead, with the session of `miot cloud login`. Add its output when you report a problem with a device
+- `miot test` -> Test the connection, local status and LAN push updates
+- `miot device` -> Run the same checks and show the device class and the values the plugin reads. With `--cloud` the device is set up through the MiCloud instead, with the session of `miot cloud login`. Add its output when you report a problem with a device
 - `miot subscribe` -> Experimental: check whether a device supports LAN push updates and print the property changes and events it pushes
 - `miot tokens` -> Store and show tokens for specific devices
 - `miot cloud` -> Connect to the MiCloud, execute commands, list devices and get specific device info
@@ -455,7 +455,7 @@ It sets the device up the same way the plugin does and shows the model, the devi
 The same test is available in the Homebridge UI: open the plugin settings, click **Test device**, pick a configured device (or enter the ip and token) and click **Run test**.
 
 The command then runs two more checks:
-- **Local MIoT:** it reads a few properties over LAN. If that fails, the device can probably only be controlled through the MiCloud: add your MiCloud credentials and set `forceMiCloud`. It also tells you when homebridge-miot already marks the model as MiCloud only (then the MiCloud is used automatically), or when a model marked as MiCloud only works locally after all; please report that in an issue.
+- **Local status** checks whether the plugin can read the device over LAN. Most devices use MIoT (`get_properties`). The Smartmi CB1 uses `get_prop`, and older Roborock robots can fall back to `get_status`. A successful read does not test control commands. The report also indicates when the plugin uses MiCloud by default.
 - **LAN push updates:** it checks whether the device accepts a LAN subscription (and removes it again right away), so you know whether `localSubscribe` will work. Use `--no-spec` to skip fetching the device spec; the local MIoT check then only reads property 2.1.
 
 ##### Device does not connect

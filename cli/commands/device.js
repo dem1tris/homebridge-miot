@@ -8,7 +8,7 @@ const MiotSpecFetcher = require('../../lib/spec/MiotSpecFetcher');
 const { runDeviceReport } = require('../../lib/tools/DeviceCheck');
 
 exports.command = 'device <ip>';
-exports.description = 'Check a device completely: the connection, local MIoT, how the plugin sets it up (device class and the values it reads) and LAN push updates';
+exports.description = 'Check the connection, local status, plugin setup and LAN push updates';
 exports.builder = {
   token: {
     required: false,
@@ -77,7 +77,7 @@ exports.builder = {
   }
 };
 
-const TITLES = { connection: 'Connection', miot: 'Local MIoT', plugin: 'Plugin', subscribe: 'LAN push updates' };
+const TITLES = { connection: 'Connection', miot: 'Local status', plugin: 'Plugin', subscribe: 'LAN push updates' };
 
 function printInfo(info) {
   log.plain(`  Model:         ${chalk.bold(info.model)}`);

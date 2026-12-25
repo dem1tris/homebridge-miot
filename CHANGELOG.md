@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added local miIO control, target humidity and an optional fan speed slider for the Smartmi Air Humidifier 2 (`zhimi.humidifier.cb1`). To keep using MiCloud, set `micloud.forceMiCloud` for this device. Thanks @dem1tris for the contribution.
 
 ### Fixed
+- Fixed the device test reporting local miIO devices such as the Smartmi CB1 and older Roborock robots as unsupported or cloud-only.
 - Fixed the Smartmi CB1 showing as active when MiCloud returned cached readings for an unplugged device.
 - Fixed humidifiers turning back on when Home sends a saved mode with Off and reporting failed power or humidity changes as successful.
 - Xiaomi Robot Vacuum X20 Max (`xiaomi.vacuum.d109gl`): no longer shows "Unable to start cleaning" in Apple Home while it charges or cleans normally, and shows whether it is charging (thanks @devy1540).

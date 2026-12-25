@@ -201,7 +201,7 @@ test('miot device checks the connection, local MIoT, the plugin setup and LAN pu
   const { code, out } = await runCli(['device', IP, '-t', TOKEN, '--wait', '20']);
   noCrash(out);
   assert.match(out, /Connection\n.*Connected to zhimi\.fan\.za5 at 127\.0\.0\.1\. Token and ip are correct\./);
-  assert.match(out, /Local MIoT\n.*Local MIoT works/);
+  assert.match(out, /Local status\n.*Local MIoT works/);
   assert.match(out, /Plugin\n {2}Model:/, 'the plugin section shows the device');
   assert.match(out, /LAN push updates\n.*LAN push updates are supported/);
   assert.match(out, /You can enable localSubscribe for this device\./, 'the config name without its backticks');
